@@ -1,814 +1,547 @@
-import React, { useMemo, useState } from "react";
-import {
-  BookOpen,
-  CheckCircle2,
-  ChevronRight,
-  Cpu,
-  FileText,
-  GitBranch,
-  HelpCircle,
-  Layers,
-  Lightbulb,
-  MessageSquare,
-  Search,
-  Shield,
-  Sparkles,
-  Terminal,
-  X,
-  XCircle,
-} from "lucide-react";
-import {
-  ARCHITECTURE_LAYERS,
-  ArchNode,
-  CORNERSTONE_PIPELINE,
-} from "./data/architectureData";
-import {
-  ADRS,
-  ARCH_QUESTIONS,
-  USE_CASES,
-} from "./data/caseStudiesAndAdrs";
-import kb from "./data/knowledgeBase.json";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { buildMolecularGraph, GraphNode } from "./data/molecularGraph";
 import { MarkdownRenderer } from "./components/MarkdownRenderer";
-import { C4Diagram } from "./components/C4Diagram";
 
-type TabId = "architecture" | "cornerstone" | "casestudies" | "cheatsheets" | "sessions";
-
-interface SessionItem {
-  id: string;
-  index: string;
-  speaker: string;
-  title: string;
-  tags: string[];
-  file: string;
-  content: string;
-}
-
-interface CheatSheetItem {
-  id: string;
-  title: string;
-  file: string;
-  content: string;
-}
-
-const sessions = kb.sessions as SessionItem[];
-const cheatSheets = kb.cheatSheets as CheatSheetItem[];
+const ACCENT = "#0055FF";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabId>("architecture");
-  const [query, setQuery] = useState("");
-  const [selectedNode, setSelectedNode] = useState<ArchNode | null>(
-    ARCHITECTURE_LAYERS[0].nodes[0]
-  );
-  const [selectedStageIdx, setSelectedStageIdx] = useState(0);
-  const [selectedCheatId, setSelectedCheatId] = useState<string>(
-    cheatSheets[0]?.id || ""
-  );
-  const [selectedSessionId, setSelectedSessionId] = useState<string>(
-    sessions[0]?.id || ""
-  );
-  const [speakerFilter, setSpeakerFilter] = useState<"All" | "User" | "Assistant">(
-    "All"
-  );
-  const [tagFilter, setTagFilter] = useState<string>("All");
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+  const { nodes, edges } = useMemo(() => buildMolecularGraph(), []);
+  const nodeMap = useMemo(() => {
+    const m = new Map<string, GraphNode>();
+    nodes.forEach((n) => m.set(n.id, n));
+    return m;
+  }, [nodes]);
 
-  const selectNodeById = (id: string) => {
-    for (const layer of ARCHITECTURE_LAYERS) {
-      const found = layer.nodes.find((n) => n.id === id);
-      if (found) {
-        setSelectedNode(found);
-        break;
-      }
+  const adjacency = useMemo(() => {
+    const adj = new Map<string, Set<string>>();
+    nodes.forEach((n) => adj.set(n.id, new Set()));
+    edges.forEach((e) => {
+      adj.get(e.source)?.add(e.target);
+      adj.get(e.target)?.add(e.source);
+    });
+    return adj;
+  }, [nodes, edges]);
+
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Pan & Zoom state (world origin centered in viewport)
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ x: 0, y: 0, scale: 0.78 });
+  const [dragging, setDragging] = useState(false);
+  const dragStart = useRef({ x: 0, y: 0, vx: 0, vy: 0, moved: false });
+
+  // Center initial view
+  const resetView = () => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) {
+      setView({ x: 500, y: 380, scale: 0.72 });
+      return;
     }
+    setView({
+      x: rect.width / 2,
+      y: rect.height / 2,
+      scale: Math.min(0.85, Math.max(0.48, Math.min(rect.width, rect.height) / 1150)),
+    });
   };
 
-  const quizScore = useMemo(() => {
-    return ARCH_QUESTIONS.reduce((acc, q) => {
-      return acc + (selectedAnswers[q.id] === q.correctIndex ? 1 : 0);
-    }, 0);
-  }, [selectedAnswers]);
-
-  const allTags = useMemo(() => {
-    const set = new Set<string>();
-    sessions.forEach((s) => s.tags.forEach((t) => set.add(t)));
-    return ["All", ...Array.from(set).sort()];
+  useEffect(() => {
+    resetView();
   }, []);
 
-  const filteredSessions = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return sessions.filter((s) => {
-      if (speakerFilter !== "All" && s.speaker !== speakerFilter) return false;
-      if (tagFilter !== "All" && !s.tags.includes(tagFilter)) return false;
-      if (!q) return true;
-      return (
-        s.title.toLowerCase().includes(q) ||
-        s.content.toLowerCase().includes(q) ||
-        s.tags.some((t) => t.toLowerCase().includes(q))
-      );
+  // Cmd/Ctrl + K search shortcut & Escape to close drawer
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "Escape") {
+        if (document.activeElement === searchRef.current) {
+          setSearch("");
+          searchRef.current?.blur();
+        } else {
+          setSelectedNodeId(null);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Search matching
+  const normalizedQuery = search.trim().toLowerCase();
+  const matchingIds = useMemo(() => {
+    if (!normalizedQuery) return null;
+    const set = new Set<string>();
+    nodes.forEach((n) => {
+      if (
+        n.label.toLowerCase().includes(normalizedQuery) ||
+        n.meta.toLowerCase().includes(normalizedQuery) ||
+        n.tags.some((t) => t.toLowerCase().includes(normalizedQuery)) ||
+        n.markdown.toLowerCase().includes(normalizedQuery)
+      ) {
+        set.add(n.id);
+      }
     });
-  }, [query, speakerFilter, tagFilter]);
+    return set;
+  }, [nodes, normalizedQuery]);
 
-  const activeCheatSheet = useMemo(
-    () => cheatSheets.find((c) => c.id === selectedCheatId) || cheatSheets[0],
-    [selectedCheatId]
-  );
+  // Dynamic breadcrumb trail for selected node
+  const breadcrumbs = useMemo(() => {
+    if (!selectedNodeId) return [nodeMap.get("root")!].filter(Boolean);
+    const trail: GraphNode[] = [];
+    let curr: GraphNode | undefined = nodeMap.get(selectedNodeId);
+    while (curr) {
+      trail.unshift(curr);
+      curr = curr.parentId ? nodeMap.get(curr.parentId) : undefined;
+    }
+    return trail;
+  }, [selectedNodeId, nodeMap]);
 
-  const activeSession = useMemo(
-    () =>
-      filteredSessions.find((s) => s.id === selectedSessionId) ||
-      filteredSessions[0] ||
-      sessions[0],
-    [filteredSessions, selectedSessionId]
-  );
+  const selectedNode = selectedNodeId ? nodeMap.get(selectedNodeId) || null : null;
 
-  const openSessionFromNode = (sessionId: string) => {
-    setSelectedSessionId(sessionId);
-    setActiveTab("sessions");
+  // Focus mode sets
+  const focusId = hoveredNodeId || selectedNodeId;
+  const focusedNeighbors = focusId ? adjacency.get(focusId) : null;
+
+  // Zoom helpers
+  const zoomBy = (factor: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const cx = rect ? rect.width / 2 : 400;
+    const cy = rect ? rect.height / 2 : 300;
+    setView((prev) => {
+      const nextScale = Math.min(2.4, Math.max(0.28, prev.scale * factor));
+      const ratio = nextScale / prev.scale;
+      return {
+        scale: nextScale,
+        x: cx - (cx - prev.x) * ratio,
+        y: cy - (cy - prev.y) * ratio,
+      };
+    });
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    setView((prev) => {
+      const nextScale = Math.min(2.4, Math.max(0.28, prev.scale * factor));
+      const ratio = nextScale / prev.scale;
+      return {
+        scale: nextScale,
+        x: mx - (mx - prev.x) * ratio,
+        y: my - (my - prev.y) * ratio,
+      };
+    });
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    setDragging(true);
+    dragStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      vx: view.x,
+      vy: view.y,
+      moved: false,
+    };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!dragging) return;
+    const dx = e.clientX - dragStart.current.x;
+    const dy = e.clientY - dragStart.current.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      dragStart.current.moved = true;
+    }
+    setView((prev) => ({
+      ...prev,
+      x: dragStart.current.vx + dx,
+      y: dragStart.current.vy + dy,
+    }));
+  };
+
+  const handleMouseUp = () => {
+    setDragging(false);
+  };
+
+  const selectAndCenter = (node: GraphNode) => {
+    setSelectedNodeId(node.id);
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const targetCenterX = (rect.width - (rect.width > 900 ? 480 : 0)) / 2;
+    const targetCenterY = rect.height / 2;
+    setView((prev) => ({
+      ...prev,
+      x: targetCenterX - node.x * prev.scale,
+      y: targetCenterY - node.y * prev.scale,
+    }));
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-violet-600 shadow-lg shadow-cyan-500/20">
-              <Layers className="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
-                IBM Cloud & AI Architecture Hub
-              </h1>
-              <p className="text-xs text-slate-400">
-                Phase 1–3 Blueprint • Cornerstone CI/CD • {sessions.length} Sessions •{" "}
-                {cheatSheets.length} Master Cheat Sheets
-              </p>
-            </div>
-          </div>
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-white text-[#111111]">
+      {/* Top 48px Utility Bar */}
+      <header className="z-20 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-[#E2E8F0] bg-white px-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <button
+            onClick={() => {
+              setSelectedNodeId(null);
+              resetView();
+            }}
+            className="shrink-0 font-mono text-xs font-semibold tracking-tight text-[#111111] hover:text-[#0055FF]"
+          >
+            IBM_ARCH_HUB
+          </button>
 
-          {/* Search */}
-          <div className="relative w-full sm:w-80">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search ModelMesh, VIG, Instana, Argo CD..."
-              className="w-full rounded-xl border border-slate-800 bg-slate-900/90 py-2 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-            />
-            {query && (
-              <button
-                onClick={() => setQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <span className="h-4 w-px bg-[#E2E8F0]" />
+
+          {/* Dynamic Breadcrumb Trail */}
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden min-w-0 items-center gap-1.5 overflow-hidden font-mono text-[11px] text-[#64748B] md:flex"
+          >
+            {breadcrumbs.map((crumb, idx) => {
+              const isLast = idx === breadcrumbs.length - 1;
+              return (
+                <React.Fragment key={crumb.id}>
+                  {idx > 0 && <span className="text-[#CBD5E1]">/</span>}
+                  <button
+                    onClick={() => {
+                      if (crumb.id === "root") {
+                        setSelectedNodeId(null);
+                        resetView();
+                      } else {
+                        selectAndCenter(crumb);
+                      }
+                    }}
+                    className={`truncate max-w-[180px] transition-colors ${
+                      isLast
+                        ? "font-semibold text-[#0055FF]"
+                        : "hover:text-[#111111]"
+                    }`}
+                  >
+                    {crumb.shortLabel.toUpperCase()}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6">
-          {[
-            { id: "architecture", label: "Full Architecture", icon: Layers },
-            { id: "cornerstone", label: "Cornerstone CI/CD", icon: GitBranch },
-            { id: "casestudies", label: "Use Cases, ADRs & Q&A", icon: Lightbulb },
-            { id: "cheatsheets", label: `Cheat Sheets (${cheatSheets.length})`, icon: BookOpen },
-            { id: "sessions", label: `Sessions (${filteredSessions.length})`, icon: MessageSquare },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as TabId)}
-                className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-                  active
-                    ? "border-cyan-400 text-cyan-300"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* Search Input (Cmd/Ctrl + K) */}
+        <div className="relative flex items-center">
+          <input
+            ref={searchRef}
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter nodes (Ctrl+K)"
+            className="h-7 w-48 border border-[#E2E8F0] bg-white px-2.5 pr-12 font-mono text-xs text-[#111111] placeholder-[#64748B] focus:border-[#0055FF] focus:outline-none sm:w-64"
+          />
+          {search ? (
+            <button
+              onClick={() => setSearch("")}
+              className="absolute right-2 font-mono text-[10px] text-[#64748B] hover:text-[#111111]"
+            >
+              ESC
+            </button>
+          ) : (
+            <span className="pointer-events-none absolute right-2 font-mono text-[10px] text-[#64748B]">
+              ⌘K
+            </span>
+          )}
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
-        {/* TAB 1: FULL ARCHITECTURE */}
-        {activeTab === "architecture" && (
-          <div className="space-y-6">
-            <C4Diagram onSelectNodeId={selectNodeById} />
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Layered Stack */}
-            <div className="space-y-4 lg:col-span-7">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-300">
-                      5-Layer Enterprise Stack (Phase 1 → Phase 3)
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-400">
-                      Click any component to inspect its mental model, exam triggers, and linked sessions.
-                    </p>
-                  </div>
-                  <span className="hidden rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-xs font-medium text-cyan-300 sm:inline-flex items-center gap-1">
-                    <Sparkles className="h-3.5 w-3.5" /> Interactive
-                  </span>
-                </div>
-              </div>
+      {/* Main Workspace: Interactive Molecular Canvas + Slide-Over Drawer */}
+      <div className="relative flex-1 overflow-hidden">
+        <div
+          ref={containerRef}
+          onWheel={handleWheel}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          className={`h-full w-full select-none bg-white ${
+            dragging ? "cursor-grabbing" : "cursor-grab"
+          }`}
+        >
+          <svg className="h-full w-full">
+            <g transform={`translate(${view.x}, ${view.y}) scale(${view.scale})`}>
+              {/* Chemical Bonds (Edges) */}
+              {edges.map((edge) => {
+                const s = nodeMap.get(edge.source);
+                const t = nodeMap.get(edge.target);
+                if (!s || !t) return null;
 
-              {ARCHITECTURE_LAYERS.map((layer) => {
-                const matchingNodes = layer.nodes.filter((n) => {
-                  if (!query.trim()) return true;
-                  const q = query.toLowerCase();
-                  return (
-                    n.name.toLowerCase().includes(q) ||
-                    n.shortRole.toLowerCase().includes(q) ||
-                    n.mentalModel.toLowerCase().includes(q) ||
-                    n.keyFacts.some((f) => f.toLowerCase().includes(q))
-                  );
-                });
-                if (matchingNodes.length === 0) return null;
+                const isFocusEdge =
+                  focusId !== null &&
+                  (edge.source === focusId || edge.target === focusId);
+
+                const isSearchDimmed =
+                  matchingIds !== null &&
+                  !matchingIds.has(edge.source) &&
+                  !matchingIds.has(edge.target);
+
+                let stroke = "#CBD5E1";
+                let strokeWidth = 1;
+                let opacity = 1;
+
+                if (isSearchDimmed) {
+                  opacity = 0.2;
+                } else if (focusId !== null) {
+                  if (isFocusEdge) {
+                    stroke = ACCENT;
+                    strokeWidth = 1.5;
+                    opacity = 1;
+                  } else {
+                    opacity = 0.3;
+                  }
+                }
+
                 return (
-                  <section
-                    key={layer.id}
-                    className={`rounded-2xl border ${layer.border} bg-gradient-to-br ${layer.bg} p-4 shadow-sm`}
-                  >
-                    <div className="mb-3">
-                      <h3 className={`text-sm font-bold ${layer.accent}`}>
-                        {layer.title}
-                      </h3>
-                      <p className="text-xs text-slate-400">{layer.subtitle}</p>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      {matchingNodes.map((node) => {
-                        const isSelected = selectedNode?.id === node.id;
-                        return (
-                          <button
-                            key={node.id}
-                            onClick={() => setSelectedNode(node)}
-                            className={`group rounded-xl border p-3 text-left transition-all ${
-                              isSelected
-                                ? "border-cyan-400 bg-slate-900/95 ring-1 ring-cyan-400/50 shadow-lg shadow-cyan-500/10"
-                                : "border-slate-800/80 bg-slate-950/60 hover:border-slate-700 hover:bg-slate-900/80"
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-sm font-semibold text-white group-hover:text-cyan-200">
-                                {node.name}
-                              </span>
-                              <span className="shrink-0 rounded-md bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                                {node.badge}
-                              </span>
-                            </div>
-                            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                              {node.shortRole}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-
-            {/* Component Inspector */}
-            <aside className="lg:col-span-5">
-              {selectedNode && (
-                <div className="sticky top-32 rounded-2xl border border-slate-800 bg-slate-900/75 p-5 shadow-xl">
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-xs font-medium text-cyan-300 border border-cyan-500/30">
-                          {selectedNode.phase}
-                        </span>
-                        <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-xs text-slate-300">
-                          {selectedNode.badge}
-                        </span>
-                      </div>
-                      <h2 className="mt-2 text-lg font-bold text-white">
-                        {selectedNode.name}
-                      </h2>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-4">
-                    <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-300">
-                        <Cpu className="h-3.5 w-3.5" /> Mental Model
-                      </div>
-                      <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
-                        {selectedNode.mentalModel}
-                      </p>
-                    </div>
-
-                    <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Architecture & Exam Facts
-                      </h4>
-                      <ul className="mt-2 space-y-2">
-                        {selectedNode.keyFacts.map((fact, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-start gap-2 text-sm text-slate-300"
-                          >
-                            <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
-                            <span>{fact}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-300">
-                        Quick Exam Triggers
-                      </h4>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {selectedNode.examTriggers.map((t, idx) => (
-                          <span
-                            key={idx}
-                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-200"
-                          >
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Linked Conversation Sessions
-                      </h4>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {selectedNode.relatedSessions.map((sid) => (
-                          <button
-                            key={sid}
-                            onClick={() => openSessionFromNode(sid)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-500 hover:text-cyan-300"
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                            {sid}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </aside>
-            </div>
-          </div>
-        )}
-
-        {/* TAB: USE CASES, ADRs & ARCHITECTURAL Q&A */}
-        {activeTab === "casestudies" && (
-          <div className="space-y-8">
-            {/* Enterprise Use Cases */}
-            <section className="space-y-4">
-              <div>
-                <h2 className="text-lg font-bold text-white">
-                  Real-World Enterprise Use Cases
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Production reference patterns combining Phase 1–3 components.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                {USE_CASES.map((uc) => (
-                  <div
-                    key={uc.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
-                  >
-                    <div className="space-y-3">
-                      <span className="inline-block rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
-                        {uc.industry}
-                      </span>
-                      <h3 className="text-base font-bold text-white">{uc.title}</h3>
-                      <p className="text-xs leading-relaxed text-slate-300">
-                        <strong className="text-slate-200">Problem:</strong> {uc.problem}
-                      </p>
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">
-                          End-to-End Flow
-                        </div>
-                        <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs text-slate-300">
-                          {uc.flow.map((step, i) => (
-                            <li key={i}>{step}</li>
-                          ))}
-                        </ol>
-                      </div>
-                    </div>
-                    <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
-                      <div className="text-xs text-emerald-300">
-                        <strong>Outcome:</strong> {uc.outcome}
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {uc.stack.map((s) => (
-                          <span
-                            key={s}
-                            className="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300"
-                          >
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Architecture Decision Records */}
-            <section className="space-y-4">
-              <div>
-                <h2 className="text-lg font-bold text-white">
-                  Architecture Decision Records (ADRs)
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Key engineering trade-offs documented in{" "}
-                  <code className="text-cyan-300">docs/adr/</code>.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {ADRS.map((adr) => (
-                  <div
-                    key={adr.id}
-                    className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-bold text-cyan-300">
-                        {adr.id}
-                      </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] text-emerald-300 border border-emerald-500/30">
-                        {adr.status} • {adr.phase}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-bold text-white">{adr.title}</h3>
-                    <p className="text-xs text-slate-400">
-                      <strong className="text-slate-200">Context:</strong> {adr.context}
-                    </p>
-                    <p className="text-xs text-slate-300">
-                      <strong className="text-cyan-300">Decision:</strong> {adr.decision}
-                    </p>
-                    <ul className="list-disc pl-4 text-xs text-slate-400 space-y-1">
-                      {adr.consequences.map((c, i) => (
-                        <li key={i}>{c}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Interactive Architectural Questions */}
-            <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                    <HelpCircle className="h-5 w-5 text-cyan-400" />
-                    Architectural Scenario Questions
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Test your understanding of RHOAI, OpenShift, Observability, VIG, PAM, and Storage.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-semibold text-cyan-300">
-                  Score: {quizScore} / {ARCH_QUESTIONS.length}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {ARCH_QUESTIONS.map((q, qIdx) => {
-                  const chosen = selectedAnswers[q.id];
-                  const answered = chosen !== undefined;
-                  return (
-                    <div
-                      key={q.id}
-                      className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-mono text-cyan-400">
-                          Q{qIdx + 1}
-                        </span>
-                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
-                          {q.domain}
-                        </span>
-                      </div>
-                      <p className="text-sm font-semibold text-white">
-                        {q.question}
-                      </p>
-                      <div className="space-y-2">
-                        {q.options.map((opt, optIdx) => {
-                          const isChosen = chosen === optIdx;
-                          const isCorrect = optIdx === q.correctIndex;
-                          let btnStyle =
-                            "border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700";
-                          if (answered) {
-                            if (isCorrect) {
-                              btnStyle =
-                                "border-emerald-500/60 bg-emerald-500/15 text-emerald-200";
-                            } else if (isChosen) {
-                              btnStyle =
-                                "border-rose-500/60 bg-rose-500/15 text-rose-200";
-                            } else {
-                              btnStyle =
-                                "border-slate-800/60 bg-slate-950/40 text-slate-500";
-                            }
-                          }
-                          return (
-                            <button
-                              key={optIdx}
-                              onClick={() =>
-                                setSelectedAnswers((prev) => ({
-                                  ...prev,
-                                  [q.id]: optIdx,
-                                }))
-                              }
-                              className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all ${btnStyle}`}
-                            >
-                              <span>{opt}</span>
-                              {answered && isCorrect && (
-                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                              )}
-                              {answered && isChosen && !isCorrect && (
-                                <XCircle className="h-4 w-4 shrink-0 text-rose-400" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {answered && (
-                        <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-xs leading-relaxed text-slate-300">
-                          <strong className="text-cyan-300">Why:</strong>{" "}
-                          {q.explanation}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          </div>
-        )}
-
-        {/* TAB 2: CORNERSTONE CI/CD PIPELINE */}
-        {activeTab === "cornerstone" && (
-          <div className="space-y-6">
-            <div className="rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/40 via-slate-900 to-violet-950/40 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/15 px-3 py-1 text-xs font-semibold text-cyan-300 border border-cyan-500/30">
-                    <Terminal className="h-3.5 w-3.5" /> Phase 3 Continuous Thread
-                  </span>
-                  <h2 className="mt-2 text-xl font-bold text-white">
-                    Cornerstone End-to-End Cloud-Native & LLMOps Pipeline
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-300">
-                    Source → Container → Kubernetes / OpenShift → OpenTelemetry → Instana → SLIs/SLOs → CI/CD → RHOAI LLMOps
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Horizontal / Grid Pipeline Steps */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {CORNERSTONE_PIPELINE.map((stage, idx) => {
-                const active = selectedStageIdx === idx;
-                return (
-                  <button
-                    key={stage.id}
-                    onClick={() => setSelectedStageIdx(idx)}
-                    className={`rounded-2xl border p-4 text-left transition-all ${
-                      active
-                        ? "border-cyan-400 bg-slate-900 ring-1 ring-cyan-400/50 shadow-lg shadow-cyan-500/10"
-                        : "border-slate-800 bg-slate-900/50 hover:border-slate-700"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/15 font-mono text-xs font-bold text-cyan-300 border border-cyan-500/30">
-                        0{stage.step}
-                      </span>
-                      <span className="text-[11px] font-medium text-slate-400">
-                        {stage.tool}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-sm font-bold text-white">
-                      {stage.title}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-400">
-                      {stage.summary}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Selected Stage Detail */}
-            {CORNERSTONE_PIPELINE[selectedStageIdx] && (
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                  <div>
-                    <span className="font-mono text-xs text-cyan-400">
-                      STAGE 0{CORNERSTONE_PIPELINE[selectedStageIdx].step}
-                    </span>
-                    <h3 className="text-lg font-bold text-white">
-                      {CORNERSTONE_PIPELINE[selectedStageIdx].title} —{" "}
-                      <span className="text-cyan-300">
-                        {CORNERSTONE_PIPELINE[selectedStageIdx].tool}
-                      </span>
-                    </h3>
-                  </div>
-                  <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300">
-                    <Shield className="h-4 w-4" />
-                    Gate: {CORNERSTONE_PIPELINE[selectedStageIdx].sloOrGate}
-                  </div>
-                </div>
-                <p className="mt-4 text-sm leading-relaxed text-slate-300">
-                  {CORNERSTONE_PIPELINE[selectedStageIdx].summary}
-                </p>
-                <div className="mt-4">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Key Artifacts
-                  </span>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {CORNERSTONE_PIPELINE[selectedStageIdx].artifacts.map((a) => (
-                      <code
-                        key={a}
-                        className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-xs text-cyan-300"
-                      >
-                        {a}
-                      </code>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 3: CHEAT SHEETS */}
-        {activeTab === "cheatsheets" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <aside className="space-y-2 lg:col-span-4">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3 text-xs text-slate-400">
-                Extracted from your local `.docx` Master Handbooks & Cram Sheets.
-              </div>
-              {cheatSheets.map((cs) => {
-                const active = activeCheatSheet?.id === cs.id;
-                return (
-                  <button
-                    key={cs.id}
-                    onClick={() => setSelectedCheatId(cs.id)}
-                    className={`w-full rounded-xl border p-3.5 text-left transition-all ${
-                      active
-                        ? "border-cyan-400 bg-slate-900 text-white ring-1 ring-cyan-400/40"
-                        : "border-slate-800 bg-slate-900/40 text-slate-300 hover:border-slate-700"
-                    }`}
-                  >
-                    <div className="text-sm font-semibold">{cs.title}</div>
-                    <div className="mt-1 font-mono text-[11px] text-slate-500">
-                      {cs.file}
-                    </div>
-                  </button>
-                );
-              })}
-            </aside>
-
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 lg:col-span-8">
-              {activeCheatSheet ? (
-                <MarkdownRenderer
-                  content={activeCheatSheet.content}
-                  highlight={query}
-                />
-              ) : (
-                <p className="text-sm text-slate-400">No cheat sheets loaded.</p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: SESSIONS */}
-        {activeTab === "sessions" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <aside className="space-y-3 lg:col-span-4">
-              <div className="flex flex-wrap gap-2">
-                {(["All", "User", "Assistant"] as const).map((sp) => (
-                  <button
-                    key={sp}
-                    onClick={() => setSpeakerFilter(sp)}
-                    className={`rounded-lg px-3 py-1 text-xs font-medium border ${
-                      speakerFilter === sp
-                        ? "border-cyan-400 bg-cyan-500/15 text-cyan-300"
-                        : "border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    {sp}
-                  </button>
-                ))}
-                <select
-                  value={tagFilter}
-                  onChange={(e) => setTagFilter(e.target.value)}
-                  className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
-                >
-                  {allTags.map((t) => (
-                    <option key={t} value={t}>
-                      Tag: {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
-                {filteredSessions.map((s) => {
-                  const active = activeSession?.id === s.id;
-                  return (
-                    <button
-                      key={s.id}
-                      onClick={() => setSelectedSessionId(s.id)}
-                      className={`w-full rounded-xl border p-3 text-left transition-all ${
-                        active
-                          ? "border-cyan-400 bg-slate-900 ring-1 ring-cyan-400/40"
-                          : "border-slate-800 bg-slate-900/40 hover:border-slate-700"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-mono text-cyan-400">#{s.index}</span>
-                        <span
-                          className={
-                            s.speaker === "Assistant"
-                              ? "text-violet-300"
-                              : "text-emerald-300"
-                          }
-                        >
-                          {s.speaker}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-white">
-                        {s.title}
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {s.tags.slice(0, 3).map((t) => (
-                          <span
-                            key={t}
-                            className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400"
-                          >
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </aside>
-
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 lg:col-span-8">
-              {activeSession ? (
-                <div>
-                  <div className="mb-4 border-b border-slate-800 pb-4">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded bg-cyan-500/15 px-2 py-0.5 font-mono text-cyan-300">
-                        Session #{activeSession.index}
-                      </span>
-                      <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">
-                        {activeSession.speaker}
-                      </span>
-                      <span className="font-mono text-slate-500">
-                        {activeSession.file}
-                      </span>
-                    </div>
-                    <h2 className="mt-2 text-xl font-bold text-white">
-                      {activeSession.title}
-                    </h2>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {activeSession.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="rounded-full border border-slate-700 bg-slate-800/70 px-2.5 py-0.5 text-xs text-slate-300"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <MarkdownRenderer
-                    content={activeSession.content}
-                    highlight={query}
+                  <line
+                    key={edge.id}
+                    x1={s.x}
+                    y1={s.y}
+                    x2={t.x}
+                    y2={t.y}
+                    stroke={stroke}
+                    strokeWidth={strokeWidth}
+                    opacity={opacity}
                   />
+                );
+              })}
+
+              {/* Molecular Nodes */}
+              {nodes.map((node) => {
+                const isSelected = selectedNodeId === node.id;
+                const isHovered = hoveredNodeId === node.id;
+                const isNeighbor = focusedNeighbors?.has(node.id) ?? false;
+                const isMatch = matchingIds?.has(node.id) ?? false;
+
+                let opacity = 1;
+                if (matchingIds !== null) {
+                  opacity = isMatch || isSelected ? 1 : 0.22;
+                } else if (focusId !== null) {
+                  opacity = isSelected || isHovered || isNeighbor ? 1 : 0.3;
+                }
+
+                const activeStroke =
+                  isSelected || isHovered || isMatch ? ACCENT : "#111111";
+
+                const handleClick = (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  if (dragStart.current.moved) return;
+                  if (node.kind === "root") {
+                    setSelectedNodeId("root");
+                  } else {
+                    setSelectedNodeId(node.id);
+                  }
+                };
+
+                if (node.kind === "root" || node.kind === "pillar") {
+                  const r = node.kind === "root" ? 28 : 40;
+                  const words = node.shortLabel.split(" ");
+                  const mid = Math.ceil(words.length / 2);
+                  const line1 = words.slice(0, mid).join(" ");
+                  const line2 = words.slice(mid).join(" ");
+
+                  return (
+                    <g
+                      key={node.id}
+                      transform={`translate(${node.x}, ${node.y})`}
+                      opacity={opacity}
+                      onMouseEnter={() => setHoveredNodeId(node.id)}
+                      onMouseLeave={() => setHoveredNodeId(null)}
+                      onClick={handleClick}
+                      className="cursor-pointer"
+                    >
+                      <circle
+                        r={r}
+                        fill="#FFFFFF"
+                        stroke={activeStroke}
+                        strokeWidth={isHovered || isSelected ? 2.2 : 1.5}
+                      />
+                      <text
+                        textAnchor="middle"
+                        y={line2 ? -2 : 3}
+                        fill={isSelected || isMatch ? ACCENT : "#111111"}
+                        fontSize={node.kind === "root" ? 10 : 9.5}
+                        fontWeight={700}
+                        fontFamily="Inter, sans-serif"
+                      >
+                        {line1}
+                      </text>
+                      {line2 && (
+                        <text
+                          textAnchor="middle"
+                          y={10}
+                          fill={isSelected || isMatch ? ACCENT : "#111111"}
+                          fontSize={9.5}
+                          fontWeight={700}
+                          fontFamily="Inter, sans-serif"
+                        >
+                          {line2}
+                        </text>
+                      )}
+                    </g>
+                  );
+                }
+
+                if (node.kind === "subtopic") {
+                  return (
+                    <g
+                      key={node.id}
+                      transform={`translate(${node.x}, ${node.y})`}
+                      opacity={opacity}
+                      onMouseEnter={() => setHoveredNodeId(node.id)}
+                      onMouseLeave={() => setHoveredNodeId(null)}
+                      onClick={handleClick}
+                      className="cursor-pointer"
+                    >
+                      <circle
+                        r={13}
+                        fill="#FFFFFF"
+                        stroke={activeStroke}
+                        strokeWidth={isHovered || isSelected ? 1.8 : 1}
+                      />
+                      <text
+                        x={18}
+                        y={3}
+                        fill={isSelected || isMatch ? ACCENT : "#111111"}
+                        fontSize={10}
+                        fontWeight={600}
+                        fontFamily="Inter, sans-serif"
+                      >
+                        {node.shortLabel}
+                      </text>
+                    </g>
+                  );
+                }
+
+                // Terminal node: small solid dot (7px diameter) + floating right-aligned text label
+                return (
+                  <g
+                    key={node.id}
+                    transform={`translate(${node.x}, ${node.y})`}
+                    opacity={opacity}
+                    onMouseEnter={() => setHoveredNodeId(node.id)}
+                    onMouseLeave={() => setHoveredNodeId(null)}
+                    onClick={handleClick}
+                    className="cursor-pointer"
+                  >
+                    <circle
+                      r={isHovered || isSelected ? 4.5 : 3.5}
+                      fill={isSelected || isHovered || isMatch ? ACCENT : "#111111"}
+                    />
+                    <text
+                      x={9}
+                      y={3}
+                      fill={isSelected || isMatch ? ACCENT : "#64748B"}
+                      fontSize={9}
+                      fontWeight={isSelected || isHovered ? 600 : 400}
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {node.shortLabel}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          </svg>
+        </div>
+
+        {/* Bottom-Left Minimal [ + | - | Reset ] Control Pill */}
+        <div className="fixed bottom-4 left-4 z-10 flex items-center border border-[#E2E8F0] bg-white font-mono text-xs text-[#111111]">
+          <button
+            onClick={() => zoomBy(1.2)}
+            className="px-3 py-1.5 hover:bg-[#F8FAFC] hover:text-[#0055FF]"
+            aria-label="Zoom in"
+          >
+            +
+          </button>
+          <span className="h-4 w-px bg-[#E2E8F0]" />
+          <button
+            onClick={() => zoomBy(0.8)}
+            className="px-3 py-1.5 hover:bg-[#F8FAFC] hover:text-[#0055FF]"
+            aria-label="Zoom out"
+          >
+            -
+          </button>
+          <span className="h-4 w-px bg-[#E2E8F0]" />
+          <button
+            onClick={resetView}
+            className="px-3 py-1.5 hover:bg-[#F8FAFC] hover:text-[#0055FF]"
+          >
+            Reset
+          </button>
+        </div>
+
+        {/* Bottom-Left Legend / Node Count */}
+        <div className="pointer-events-none fixed bottom-4 left-44 z-10 hidden items-center gap-4 border border-[#E2E8F0] bg-white px-3 py-1.5 font-mono text-[10px] text-[#64748B] sm:flex">
+          <span>NODES: {nodes.length}</span>
+          <span>BONDS: {edges.length}</span>
+          {matchingIds && (
+            <span className="text-[#0055FF]">MATCHES: {matchingIds.size}</span>
+          )}
+        </div>
+
+        {/* Slide-Over Reading Drawer (500px wide, 1px solid #111111 left border) */}
+        <aside
+          className={`fixed right-0 top-12 z-30 flex h-[calc(100vh-3rem)] w-full flex-col border-l border-[#111111] bg-white transition-transform duration-200 ease-out sm:w-[500px] ${
+            selectedNode ? "translate-x-0" : "translate-x-full"
+          }`}
+          aria-hidden={!selectedNode}
+        >
+          {selectedNode && (
+            <>
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E2E8F0] px-6 py-4">
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] uppercase tracking-widest text-[#64748B]">
+                    {selectedNode.meta}
+                  </div>
+                  <h2 className="mt-1 text-base font-bold leading-snug text-[#111111]">
+                    {selectedNode.label}
+                  </h2>
                 </div>
-              ) : (
-                <p className="text-sm text-slate-400">No matching sessions found.</p>
+                <button
+                  onClick={() => setSelectedNodeId(null)}
+                  className="shrink-0 border border-[#E2E8F0] px-2.5 py-1 font-mono text-[11px] text-[#111111] hover:border-[#111111]"
+                >
+                  CLOSE
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-6 py-5">
+                <MarkdownRenderer
+                  content={selectedNode.markdown}
+                  highlight={normalizedQuery}
+                />
+              </div>
+
+              {selectedNode.tags.length > 0 && (
+                <div className="flex shrink-0 flex-wrap gap-1.5 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3">
+                  {selectedNode.tags.slice(0, 6).map((tag) => (
+                    <button
+                      key={tag}
+                      onClick={() => setSearch(tag)}
+                      className="border border-[#E2E8F0] bg-white px-2 py-0.5 font-mono text-[10px] text-[#64748B] hover:border-[#0055FF] hover:text-[#0055FF]"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
               )}
-            </div>
-          </div>
-        )}
-      </main>
+            </>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

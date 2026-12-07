@@ -7,7 +7,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={i}
-          className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-xs text-cyan-300 border border-slate-700/60"
+          className="border border-[#E2E8F0] bg-[#F8FAFC] px-1 py-0.5 font-mono text-[12px] text-[#111111]"
         >
           {part.slice(1, -1)}
         </code>
@@ -15,7 +15,7 @@ function renderInline(text: string): React.ReactNode[] {
     }
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={i} className="font-semibold text-white">
+        <strong key={i} className="font-semibold text-[#111111]">
           {part.slice(2, -2)}
         </strong>
       );
@@ -47,10 +47,10 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
       elements.push(
         <pre
           key={`code-${i}`}
-          className="my-3 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3.5 font-mono text-xs text-slate-200"
+          className="my-3 overflow-x-auto border border-[#E2E8F0] bg-[#F8FAFC] p-3 font-mono text-xs leading-relaxed text-[#111111]"
         >
           {lang && (
-            <div className="mb-1.5 text-[10px] uppercase tracking-wider text-slate-500">
+            <div className="mb-1.5 border-b border-[#E2E8F0] pb-1 text-[10px] uppercase tracking-widest text-[#64748B]">
               {lang}
             </div>
           )}
@@ -77,18 +77,21 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
       const headers = tableRows[0] || [];
       const bodyRows = tableRows.slice(2);
       elements.push(
-        <div key={`tbl-${i}`} className="my-4 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/60">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-slate-900/90 text-cyan-300 border-b border-slate-800">
+        <div key={`tbl-${i}`} className="my-4 overflow-x-auto border border-[#E2E8F0]">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="border-b border-[#111111] bg-[#F8FAFC] text-[#111111]">
               <tr>
                 {headers.map((h, idx) => (
-                  <th key={idx} className="px-3.5 py-2.5 font-semibold">
+                  <th
+                    key={idx}
+                    className="border-r border-[#E2E8F0] px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider last:border-r-0"
+                  >
                     {renderInline(h)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-[#E2E8F0]">
               {bodyRows.map((row, rIdx) => {
                 const rowMatches =
                   highlight &&
@@ -98,12 +101,15 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
                     key={rIdx}
                     className={
                       rowMatches
-                        ? "bg-cyan-500/10 text-slate-100"
-                        : "hover:bg-slate-900/50 text-slate-300"
+                        ? "bg-[#0055FF]/5 text-[#111111]"
+                        : "bg-white text-[#111111]"
                     }
                   >
                     {headers.map((_, cIdx) => (
-                      <td key={cIdx} className="px-3.5 py-2 align-top">
+                      <td
+                        key={cIdx}
+                        className="border-r border-[#E2E8F0] px-3 py-2 align-top leading-relaxed last:border-r-0"
+                      >
                         {renderInline(row[cIdx] || "")}
                       </td>
                     ))}
@@ -117,6 +123,25 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
       continue;
     }
 
+    // Ordered list
+    if (/^\d+\.\s/.test(line.trim())) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s/, ""));
+        i++;
+      }
+      elements.push(
+        <ol key={`ol-${i}`} className="my-2.5 list-decimal space-y-1.5 pl-5 text-[13px] text-[#111111]">
+          {items.map((item, idx) => (
+            <li key={idx} className="leading-relaxed">
+              {renderInline(item)}
+            </li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
     // Bullet list
     if (line.trim().startsWith("- ")) {
       const items: string[] = [];
@@ -125,9 +150,11 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
         i++;
       }
       elements.push(
-        <ul key={`ul-${i}`} className="my-2.5 list-disc space-y-1.5 pl-5 text-sm text-slate-300">
+        <ul key={`ul-${i}`} className="my-2.5 list-disc space-y-1.5 pl-5 text-[13px] text-[#111111]">
           {items.map((item, idx) => (
-            <li key={idx}>{renderInline(item)}</li>
+            <li key={idx} className="leading-relaxed">
+              {renderInline(item)}
+            </li>
           ))}
         </ul>
       );
@@ -137,13 +164,16 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
     // Headings
     if (line.startsWith("#### ")) {
       elements.push(
-        <h4 key={`h4-${i}`} className="mt-4 mb-1.5 text-sm font-semibold text-cyan-200">
+        <h4
+          key={`h4-${i}`}
+          className="mt-4 mb-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#64748B]"
+        >
           {renderInline(line.slice(5))}
         </h4>
       );
     } else if (line.startsWith("### ")) {
       elements.push(
-        <h3 key={`h3-${i}`} className="mt-5 mb-2 text-base font-semibold text-white">
+        <h3 key={`h3-${i}`} className="mt-5 mb-2 text-sm font-semibold text-[#111111]">
           {renderInline(line.slice(4))}
         </h3>
       );
@@ -151,14 +181,14 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
       elements.push(
         <h2
           key={`h2-${i}`}
-          className="mt-6 mb-2.5 border-b border-slate-800 pb-1.5 text-lg font-bold text-cyan-300"
+          className="mt-6 mb-2.5 border-b border-[#E2E8F0] pb-1.5 text-sm font-bold uppercase tracking-wide text-[#111111]"
         >
           {renderInline(line.slice(3))}
         </h2>
       );
     } else if (line.startsWith("# ")) {
       elements.push(
-        <h1 key={`h1-${i}`} className="mt-2 mb-3 text-xl font-extrabold text-white">
+        <h1 key={`h1-${i}`} className="mt-1 mb-3 text-lg font-bold tracking-tight text-[#111111]">
           {renderInline(line.slice(2))}
         </h1>
       );
@@ -166,14 +196,14 @@ export const MarkdownRenderer: React.FC<{ content: string; highlight?: string }>
       elements.push(
         <blockquote
           key={`bq-${i}`}
-          className="my-3 rounded-r-lg border-l-4 border-cyan-500/70 bg-slate-900/70 px-4 py-2.5 text-sm text-slate-300"
+          className="my-3 border-l-2 border-[#0055FF] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] leading-relaxed text-[#111111]"
         >
           {renderInline(line.slice(2))}
         </blockquote>
       );
     } else if (line.trim().length > 0) {
       elements.push(
-        <p key={`p-${i}`} className="my-2 text-sm leading-relaxed text-slate-300">
+        <p key={`p-${i}`} className="my-2 text-[13px] leading-relaxed text-[#111111]">
           {renderInline(line)}
         </p>
       );

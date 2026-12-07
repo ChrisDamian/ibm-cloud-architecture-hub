@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/components/c4diagram.tsx","./src/components/markdownrenderer.tsx","./src/data/architecturedata.ts","./src/data/casestudiesandadrs.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/markdownrenderer.tsx","./src/data/architecturedata.ts","./src/data/casestudiesandadrs.ts","./src/data/moleculargraph.ts"],"version":"5.9.3"}
