@@ -1,27 +1,37 @@
 import React, { useMemo, useState } from "react";
 import {
   BookOpen,
+  CheckCircle2,
   ChevronRight,
   Cpu,
   FileText,
   GitBranch,
+  HelpCircle,
   Layers,
+  Lightbulb,
   MessageSquare,
   Search,
   Shield,
   Sparkles,
   Terminal,
   X,
+  XCircle,
 } from "lucide-react";
 import {
   ARCHITECTURE_LAYERS,
   ArchNode,
   CORNERSTONE_PIPELINE,
 } from "./data/architectureData";
+import {
+  ADRS,
+  ARCH_QUESTIONS,
+  USE_CASES,
+} from "./data/caseStudiesAndAdrs";
 import kb from "./data/knowledgeBase.json";
 import { MarkdownRenderer } from "./components/MarkdownRenderer";
+import { C4Diagram } from "./components/C4Diagram";
 
-type TabId = "architecture" | "cornerstone" | "cheatsheets" | "sessions";
+type TabId = "architecture" | "cornerstone" | "casestudies" | "cheatsheets" | "sessions";
 
 interface SessionItem {
   id: string;
@@ -60,6 +70,23 @@ export default function App() {
     "All"
   );
   const [tagFilter, setTagFilter] = useState<string>("All");
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+
+  const selectNodeById = (id: string) => {
+    for (const layer of ARCHITECTURE_LAYERS) {
+      const found = layer.nodes.find((n) => n.id === id);
+      if (found) {
+        setSelectedNode(found);
+        break;
+      }
+    }
+  };
+
+  const quizScore = useMemo(() => {
+    return ARCH_QUESTIONS.reduce((acc, q) => {
+      return acc + (selectedAnswers[q.id] === q.correctIndex ? 1 : 0);
+    }, 0);
+  }, [selectedAnswers]);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -146,6 +173,7 @@ export default function App() {
           {[
             { id: "architecture", label: "Full Architecture", icon: Layers },
             { id: "cornerstone", label: "Cornerstone CI/CD", icon: GitBranch },
+            { id: "casestudies", label: "Use Cases, ADRs & Q&A", icon: Lightbulb },
             { id: "cheatsheets", label: `Cheat Sheets (${cheatSheets.length})`, icon: BookOpen },
             { id: "sessions", label: `Sessions (${filteredSessions.length})`, icon: MessageSquare },
           ].map((tab) => {
@@ -173,7 +201,9 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         {/* TAB 1: FULL ARCHITECTURE */}
         {activeTab === "architecture" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-6">
+            <C4Diagram onSelectNodeId={selectNodeById} />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Layered Stack */}
             <div className="space-y-4 lg:col-span-7">
               <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4">
@@ -332,6 +362,198 @@ export default function App() {
                 </div>
               )}
             </aside>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: USE CASES, ADRs & ARCHITECTURAL Q&A */}
+        {activeTab === "casestudies" && (
+          <div className="space-y-8">
+            {/* Enterprise Use Cases */}
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  Real-World Enterprise Use Cases
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Production reference patterns combining Phase 1–3 components.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                {USE_CASES.map((uc) => (
+                  <div
+                    key={uc.id}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
+                  >
+                    <div className="space-y-3">
+                      <span className="inline-block rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
+                        {uc.industry}
+                      </span>
+                      <h3 className="text-base font-bold text-white">{uc.title}</h3>
+                      <p className="text-xs leading-relaxed text-slate-300">
+                        <strong className="text-slate-200">Problem:</strong> {uc.problem}
+                      </p>
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">
+                          End-to-End Flow
+                        </div>
+                        <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs text-slate-300">
+                          {uc.flow.map((step, i) => (
+                            <li key={i}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    </div>
+                    <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
+                      <div className="text-xs text-emerald-300">
+                        <strong>Outcome:</strong> {uc.outcome}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {uc.stack.map((s) => (
+                          <span
+                            key={s}
+                            className="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300"
+                          >
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Architecture Decision Records */}
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  Architecture Decision Records (ADRs)
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Key engineering trade-offs documented in{" "}
+                  <code className="text-cyan-300">docs/adr/</code>.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {ADRS.map((adr) => (
+                  <div
+                    key={adr.id}
+                    className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-mono font-bold text-cyan-300">
+                        {adr.id}
+                      </span>
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] text-emerald-300 border border-emerald-500/30">
+                        {adr.status} • {adr.phase}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-bold text-white">{adr.title}</h3>
+                    <p className="text-xs text-slate-400">
+                      <strong className="text-slate-200">Context:</strong> {adr.context}
+                    </p>
+                    <p className="text-xs text-slate-300">
+                      <strong className="text-cyan-300">Decision:</strong> {adr.decision}
+                    </p>
+                    <ul className="list-disc pl-4 text-xs text-slate-400 space-y-1">
+                      {adr.consequences.map((c, i) => (
+                        <li key={i}>{c}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Interactive Architectural Questions */}
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                    <HelpCircle className="h-5 w-5 text-cyan-400" />
+                    Architectural Scenario Questions
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Test your understanding of RHOAI, OpenShift, Observability, VIG, PAM, and Storage.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-semibold text-cyan-300">
+                  Score: {quizScore} / {ARCH_QUESTIONS.length}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {ARCH_QUESTIONS.map((q, qIdx) => {
+                  const chosen = selectedAnswers[q.id];
+                  const answered = chosen !== undefined;
+                  return (
+                    <div
+                      key={q.id}
+                      className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-mono text-cyan-400">
+                          Q{qIdx + 1}
+                        </span>
+                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                          {q.domain}
+                        </span>
+                      </div>
+                      <p className="text-sm font-semibold text-white">
+                        {q.question}
+                      </p>
+                      <div className="space-y-2">
+                        {q.options.map((opt, optIdx) => {
+                          const isChosen = chosen === optIdx;
+                          const isCorrect = optIdx === q.correctIndex;
+                          let btnStyle =
+                            "border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700";
+                          if (answered) {
+                            if (isCorrect) {
+                              btnStyle =
+                                "border-emerald-500/60 bg-emerald-500/15 text-emerald-200";
+                            } else if (isChosen) {
+                              btnStyle =
+                                "border-rose-500/60 bg-rose-500/15 text-rose-200";
+                            } else {
+                              btnStyle =
+                                "border-slate-800/60 bg-slate-950/40 text-slate-500";
+                            }
+                          }
+                          return (
+                            <button
+                              key={optIdx}
+                              onClick={() =>
+                                setSelectedAnswers((prev) => ({
+                                  ...prev,
+                                  [q.id]: optIdx,
+                                }))
+                              }
+                              className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all ${btnStyle}`}
+                            >
+                              <span>{opt}</span>
+                              {answered && isCorrect && (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                              )}
+                              {answered && isChosen && !isCorrect && (
+                                <XCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {answered && (
+                        <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-xs leading-relaxed text-slate-300">
+                          <strong className="text-cyan-300">Why:</strong>{" "}
+                          {q.explanation}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           </div>
         )}
 

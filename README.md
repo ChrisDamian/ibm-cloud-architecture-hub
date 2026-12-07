@@ -12,7 +12,8 @@ An **interactive Architecture Viewer, Master Cheat Sheet Hub, and Chronological 
 
 | Module | Description | Location |
 |---|---|---|
-| **Interactive Architecture Viewer** | React + Tailwind web app to explore the 5-layer architecture, Cornerstone CI/CD pipeline, cheat sheets, and all 29 sessions | [`src/`](src/) |
+| **Interactive Architecture Viewer** | React + Tailwind web app with C4 System Blueprint, 5-layer stack, Cornerstone CI/CD, Use Cases, ADRs, Q&A quiz, cheat sheets, and 29 sessions | [`src/`](src/) |
+| **Architecture Decision Records (ADRs)** | Engineering trade-offs (ModelMesh vs KServe, Argo CD + Instana, OTel, Zero-Trust) | [`docs/adr/`](docs/adr/) |
 | **Full Architecture Blueprint** | Mermaid diagrams & layer-by-layer breakdown from Storage/Data to RHOAI & Cornerstone | [`architecture/FULL_ARCHITECTURE.md`](architecture/FULL_ARCHITECTURE.md) |
 | **Master Cheat Sheets (Markdown)** | Converted & searchable Phase 1 Cram Sheet, Level 2 Handbook, watsonx.data intelligence, and Question Bank | [`cheat-sheets/`](cheat-sheets/) |
 | **Chronological Sessions (01–29)** | Complete session archive with YAML front matter, tags, and fidelity notes | [`conversation/`](conversation/) |
