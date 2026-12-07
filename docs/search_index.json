@@ -1,0 +1,352 @@
+[
+  {
+    "index": "01",
+    "speaker": "User",
+    "title": "AI L4 quiz questions 1–10",
+    "summary": "The user supplied AI L4 multiple-choice questions covering RHOAI serving patterns, SCC Workload Protection agent health ",
+    "tags": [
+      "AI",
+      "RHOAI",
+      "InstructLab",
+      "SCC Workload Protection"
+    ],
+    "filename": "conversation/01-User-AI-L4-Quiz.md"
+  },
+  {
+    "index": "02",
+    "speaker": "Assistant",
+    "title": "AI L4 answer analysis",
+    "summary": "The assistant answered the AI L4 questions with source-backed explanations. Key conclusions included ModelMesh for many ",
+    "tags": [
+      "AI",
+      "RHOAI",
+      "InstructLab",
+      "SCC WP"
+    ],
+    "filename": "conversation/02-Assistant-AI-L4-Answers.md"
+  },
+  {
+    "index": "03",
+    "speaker": "User",
+    "title": "VIG Level 4 installation quiz",
+    "summary": "The user supplied the VIG Level 4 installation and configuration quiz, including hardware sizing, Kubernetes storage cla",
+    "tags": [
+      "VIG",
+      "Kubernetes",
+      "installation",
+      "IBM Verify"
+    ],
+    "filename": "conversation/03-User-VIG-Installation-Quiz.md"
+  },
+  {
+    "index": "04",
+    "speaker": "Assistant",
+    "title": "VIG installation answer analysis",
+    "summary": "The assistant researched IBM documentation and produced answer sheets. Verified values included 4 sockets and 150 GB for",
+    "tags": [
+      "VIG",
+      "Kubernetes",
+      "installation"
+    ],
+    "filename": "conversation/04-Assistant-VIG-Installation-Answers.md"
+  },
+  {
+    "index": "05",
+    "speaker": "User",
+    "title": "VIG development customization quiz",
+    "summary": "The user supplied VIG L4 development/customization questions on Role Optimizer, minability, risk definitions, business a",
+    "tags": [
+      "VIG",
+      "role mining",
+      "risk controls"
+    ],
+    "filename": "conversation/05-User-VIG-Development-Quiz.md"
+  },
+  {
+    "index": "06",
+    "speaker": "Assistant",
+    "title": "VIG development answer analysis",
+    "summary": "The assistant mapped Role Optimizer and role engineering concepts. Course-grounded items included Minability, Bulk Data ",
+    "tags": [
+      "VIG",
+      "role mining",
+      "access risk"
+    ],
+    "filename": "conversation/06-Assistant-VIG-Development-Answers.md"
+  },
+  {
+    "index": "07",
+    "speaker": "User",
+    "title": "PAM Level 2 quiz",
+    "summary": "The user supplied PAM L2 questions covering buyers, endpoint privilege control, credential vaulting, DevOps secrets, ser",
+    "tags": [
+      "PAM",
+      "privileged access",
+      "IBM Verify"
+    ],
+    "filename": "conversation/07-User-PAM-L2-Quiz.md"
+  },
+  {
+    "index": "08",
+    "speaker": "Assistant",
+    "title": "PAM answer analysis",
+    "summary": "The assistant established a product-to-use-case map: Privilege Manager for endpoint least privilege, Privilege Vault for",
+    "tags": [
+      "PAM",
+      "IBM Verify Privilege"
+    ],
+    "filename": "conversation/08-Assistant-PAM-L2-Answers.md"
+  },
+  {
+    "index": "09",
+    "speaker": "User",
+    "title": "Update both documents and concept repo",
+    "summary": "The user requested that the Phase 2 handbook, cram sheet, and concept repository be updated up to that point, including ",
+    "tags": [
+      "documentation",
+      "Phase 2",
+      "versioning"
+    ],
+    "filename": "conversation/09-User-Update-Phase-2-Documents.md"
+  },
+  {
+    "index": "10",
+    "speaker": "Assistant",
+    "title": "Phase 2 version 1.2.0 produced",
+    "summary": "The assistant generated three artifacts: IBM_Master_Handbook_Phase_2_v1.2.0.docx, IBM_Master_Cram_Sheet_Phase_2_v1.2.0.d",
+    "tags": [
+      "documentation",
+      "Phase 2",
+      "artifacts"
+    ],
+    "filename": "conversation/10-Assistant-Phase-2-v1.2.0.md"
+  },
+  {
+    "index": "11",
+    "speaker": "User",
+    "title": "CC0201EN containers and Docker quizzes",
+    "summary": "The user worked through IBM CC0201EN Module 1 practice and graded questions on Docker run/build/push, Dockerfiles, FROM,",
+    "tags": [
+      "Docker",
+      "containers",
+      "CC0201EN"
+    ],
+    "filename": "conversation/11-User-CC0201EN-Containers.md"
+  },
+  {
+    "index": "12",
+    "speaker": "Assistant",
+    "title": "Container fundamentals explanations",
+    "summary": "The assistant used the mental model Dockerfile → docker build → image → docker run → container, and distinguished COPY f",
+    "tags": [
+      "Docker",
+      "containers"
+    ],
+    "filename": "conversation/12-Assistant-CC0201EN-Containers.md"
+  },
+  {
+    "index": "13",
+    "speaker": "User",
+    "title": "CC0201EN Kubernetes architecture quizzes",
+    "summary": "The user supplied quizzes on Kubernetes architecture, control-plane components, namespaces, ConfigMaps, Pods, Deployment",
+    "tags": [
+      "Kubernetes",
+      "kubectl",
+      "architecture"
+    ],
+    "filename": "conversation/13-User-CC0201EN-Kubernetes.md"
+  },
+  {
+    "index": "14",
+    "speaker": "Assistant",
+    "title": "Kubernetes architecture explanations",
+    "summary": "The assistant established the chain Deployment → ReplicaSet → Pod → Container and explained etcd, namespaces, ConfigMaps",
+    "tags": [
+      "Kubernetes",
+      "architecture"
+    ],
+    "filename": "conversation/14-Assistant-CC0201EN-Kubernetes.md"
+  },
+  {
+    "index": "15",
+    "speaker": "User",
+    "title": "Kubernetes application management quizzes",
+    "summary": "The user supplied Module 3 questions covering Deployments, ReplicaSets, ConfigMaps, Secrets, Horizontal Pod Autoscaler, ",
+    "tags": [
+      "Kubernetes",
+      "HPA",
+      "ConfigMap",
+      "Secret"
+    ],
+    "filename": "conversation/15-User-CC0201EN-Application-Management.md"
+  },
+  {
+    "index": "16",
+    "speaker": "Assistant",
+    "title": "Kubernetes application management answers",
+    "summary": "The assistant explained that Deployments create/manage ReplicaSets, ConfigMaps hold nonconfidential configuration, Secre",
+    "tags": [
+      "Kubernetes",
+      "HPA",
+      "configuration"
+    ],
+    "filename": "conversation/16-Assistant-CC0201EN-Application-Management.md"
+  },
+  {
+    "index": "17",
+    "speaker": "User",
+    "title": "OpenShift ecosystem quizzes",
+    "summary": "The user supplied Module 4 questions on OpenShift build strategies and triggers, Operators, Istio, ImageStreams, CNCF, O",
+    "tags": [
+      "OpenShift",
+      "Operators",
+      "Istio",
+      "ImageStreams"
+    ],
+    "filename": "conversation/17-User-CC0201EN-Ecosystem.md"
+  },
+  {
+    "index": "18",
+    "speaker": "Assistant",
+    "title": "OpenShift ecosystem explanations",
+    "summary": "The assistant distinguished build strategies (Docker, S2I, Custom) from triggers (Webhook, Image change, Configuration c",
+    "tags": [
+      "OpenShift",
+      "Operators",
+      "Istio"
+    ],
+    "filename": "conversation/18-Assistant-CC0201EN-Ecosystem.md"
+  },
+  {
+    "index": "19",
+    "speaker": "User",
+    "title": "Create a separate Phase 3",
+    "summary": "The user proposed a separate Phase 3 covering containers/Kubernetes, monitoring and observability, CI/CD, and optional w",
+    "tags": [
+      "Phase 3",
+      "roadmap",
+      "Cornerstone"
+    ],
+    "filename": "conversation/19-User-Phase-3-Request.md"
+  },
+  {
+    "index": "20",
+    "speaker": "Assistant",
+    "title": "Phase 3 architecture proposed",
+    "summary": "The assistant proposed “Cloud-Native Deployment, Observability & AI Operations,” with Cornerstone as the continuous proj",
+    "tags": [
+      "Phase 3",
+      "Cornerstone",
+      "roadmap"
+    ],
+    "filename": "conversation/20-Assistant-Phase-3-Proposal.md"
+  },
+  {
+    "index": "21",
+    "speaker": "User",
+    "title": "Draft the Phase 3 handbook outline",
+    "summary": "The user asked for a Phase 3 handbook outline.",
+    "tags": [
+      "Phase 3",
+      "handbook"
+    ],
+    "filename": "conversation/21-User-Phase-3-Handbook-Outline.md"
+  },
+  {
+    "index": "22",
+    "speaker": "Assistant",
+    "title": "Phase 3 handbook outline drafted",
+    "summary": "The assistant drafted a detailed 40-chapter outline spanning container engineering, Kubernetes, OpenShift, operators, se",
+    "tags": [
+      "Phase 3",
+      "handbook",
+      "labs"
+    ],
+    "filename": "conversation/22-Assistant-Phase-3-Handbook-Outline.md"
+  },
+  {
+    "index": "23",
+    "speaker": "User",
+    "title": "VIG operations compliance security quiz",
+    "summary": "The user supplied the VIG Operations, Compliance, and Security quiz on operational visibility, Identity Analytics, ident",
+    "tags": [
+      "VIG",
+      "compliance",
+      "operations"
+    ],
+    "filename": "conversation/23-User-VIG-Operations-Quiz.md"
+  },
+  {
+    "index": "24",
+    "speaker": "Assistant",
+    "title": "VIG operations answers",
+    "summary": "The assistant provided source-grounded answers: CSV dashboard export, near-real-time analytics, seven policy types, user",
+    "tags": [
+      "VIG",
+      "compliance",
+      "policy"
+    ],
+    "filename": "conversation/24-Assistant-VIG-Operations-Answers.md"
+  },
+  {
+    "index": "25",
+    "speaker": "User",
+    "title": "Monitoring and Observability course work",
+    "summary": "The user began the IBM Monitoring and Observability for Development and DevOps course, sharing practice assignments, mod",
+    "tags": [
+      "monitoring",
+      "observability",
+      "Coursera"
+    ],
+    "filename": "conversation/25-User-Monitoring-Course.md"
+  },
+  {
+    "index": "26",
+    "speaker": "Assistant",
+    "title": "Monitoring and observability explanations",
+    "summary": "The assistant built Phase 3 concept models around Golden Signals, monitoring vs evaluation, telemetry, metrics/logs/trac",
+    "tags": [
+      "monitoring",
+      "observability",
+      "Phase 3"
+    ],
+    "filename": "conversation/26-Assistant-Monitoring-Explanations.md"
+  },
+  {
+    "index": "27",
+    "speaker": "User",
+    "title": "Continuous Integration and Delivery course start",
+    "summary": "The user supplied the CI/CD course overview and module outline: CI/CD fundamentals, IaC, GitHub Actions, Tekton, OpenShi",
+    "tags": [
+      "CI/CD",
+      "GitHub Actions",
+      "Tekton",
+      "GitOps"
+    ],
+    "filename": "conversation/27-User-CICD-Course-Start.md"
+  },
+  {
+    "index": "28",
+    "speaker": "Assistant",
+    "title": "CI/CD mapped into Phase 3",
+    "summary": "The assistant mapped the course into Cornerstone delivery stages: CI with GitHub Actions, CD with Tekton/OpenShift Pipel",
+    "tags": [
+      "CI/CD",
+      "Phase 3",
+      "Cornerstone"
+    ],
+    "filename": "conversation/28-Assistant-CICD-Phase3-Mapping.md"
+  },
+  {
+    "index": "29",
+    "speaker": "User",
+    "title": "Convert this conversation into repository",
+    "summary": "The user requested a complete GitHub-ready repository containing the conversation, documentation, assets, simulated git ",
+    "tags": [
+      "repository",
+      "archive",
+      "documentation"
+    ],
+    "filename": "conversation/29-User-Repository-Builder-Request.md"
+  }
+]
